@@ -42,15 +42,15 @@
   .fmp-hide { display:none !important; }
   @media (max-width:900px) { .fmp-body { flex-direction:column; } .fmp-side { flex-basis:auto; height:260px; border-left:0; border-top:1px solid rgba(255,255,255,.06); } #fmp-map { height:420px; } }
 </style>
-<div class="card fmp-card" id="fmp-pcard">
+<div class="card fmp-card fmp-flown" id="fmp-pcard">
   <div class="fmp-head">
     <div class="fmp-tools mb-2">
-      <button type="button" class="fmp-pill on" id="fmp-m-visited"><i class="ph-fill ph-map-pin"></i>@lang('userflightmap::messages.m_visited')</button>
-      <button type="button" class="fmp-pill" id="fmp-m-flown"><i class="ph-fill ph-airplane-in-flight"></i>@lang('userflightmap::messages.m_flown')</button>
+      <button type="button" class="fmp-pill on" id="fmp-m-flown"><i class="ph-fill ph-airplane-in-flight"></i>@lang('userflightmap::messages.m_flown')</button>
+      <button type="button" class="fmp-pill" id="fmp-m-visited"><i class="ph-fill ph-map-pin"></i>@lang('userflightmap::messages.m_visited')</button>
       <button type="button" class="fmp-pill" id="fmp-help-btn" style="margin-left:auto" aria-expanded="false"><i class="ph-fill ph-question"></i>@lang('userflightmap::messages.help')</button>
     </div>
     <div class="fmp-stats" id="fmp-stats"></div>
-    <div class="fmp-tools" id="fmp-tools-visited">
+    <div class="fmp-tools fmp-hide" id="fmp-tools-visited">
       <button type="button" class="fmp-pill on" id="fmp-t-lines"><i class="ph-fill ph-line-segments"></i>@lang('userflightmap::messages.p_routes')</button>
       <button type="button" class="fmp-pill on" id="fmp-t-open"><i class="ph-fill ph-circle-dashed"></i>@lang('userflightmap::messages.p_open')</button>
       <span class="fmp-legend">
@@ -138,7 +138,7 @@
         m.addTo(gVisited);
         vMarkers[a[0]] = m;
       });
-      try { var b = gVisited.getBounds(); if (b.isValid()) { map.fitBounds(b, { padding: [40, 40], maxZoom: 6 }); } } catch (e) {}
+      if (mode === 'visited') { try { var b = gVisited.getBounds(); if (b.isValid()) { map.fitBounds(b, { padding: [40, 40], maxZoom: 6 }); } } catch (e) {} }
     });
 
 
@@ -314,10 +314,10 @@
       }
       setTimeout(function () { map.invalidateSize(); }, 30);
     }
-    document.getElementById('fmp-hint').textContent = T.hintVisited;
     document.getElementById('fmp-m-visited').addEventListener('click', function () { setMode('visited'); });
     document.getElementById('fmp-m-flown').addEventListener('click', function () { setMode('flown'); });
     window.fmpMap = map;
+    setMode('flown'); // Startansicht: nur die geflogenen Strecken
   }
 
   // Leaflet needs a visible container: start when the tab opens (also if it is restored as active tab)
