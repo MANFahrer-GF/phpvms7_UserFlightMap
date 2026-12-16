@@ -1,8 +1,8 @@
 {{-- Profile tab "Flugkarte": visited vs. still-open airports of the GSG network. Expects $user. --}}
 @php($ufmKey = trim((string) (setting('acars.carto_api_key', env('CARTO_API_KEY', '')) ?? '')))
 <style>
-  .fmp-card { border:0; border-radius:16px; overflow:hidden; background:#0b0f17; box-shadow:0 10px 40px rgba(0,0,0,.35); }
-  .fmp-head { background:linear-gradient(180deg,#121826,#0b0f17); border-bottom:1px solid rgba(255,255,255,.06); padding:12px 16px; }
+  .fmp-card { border-radius:16px; overflow:hidden; margin-bottom:0; }
+  .fmp-head { border-bottom:1px solid rgba(255,255,255,.07); padding:12px 16px; }
   .fmp-stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
   .fmp-stat { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:7px 14px; color:#94a3b8; font-size:12px; font-weight:600; }
   .fmp-stat b { display:block; color:#fff; font-size:18px; font-weight:800; line-height:1.15; }
@@ -13,14 +13,14 @@
   .fmp-pill.on { background:linear-gradient(135deg,#22d3ee,#6366f1); color:#fff; border-color:transparent; }
   .fmp-dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
   .fmp-legend { margin-left:auto; color:#94a3b8; font-size:12px; display:flex; gap:14px; align-items:center; }
-  #fmp-map { background:#0b0f17; width:100%; height:560px; }
+  #fmp-map { background:#0e1116; width:100%; height:560px; }
   #fmp-map .leaflet-tooltip.fm-tt { background:#111826; color:#e2e8f0; border:1px solid rgba(255,255,255,.12); border-radius:7px; font-weight:600; }
   #fmp-map .leaflet-tooltip.fm-tt::before { display:none; }
   #fmp-map .leaflet-popup-content-wrapper { background:#111826; color:#e2e8f0; border-radius:12px; }
   #fmp-map .leaflet-popup-tip { background:#111826; }
   .fmp-body { display:flex; }
   .fmp-body #fmp-map { flex:1 1 auto; min-width:0; }
-  .fmp-side { display:none; flex:0 0 320px; height:560px; overflow:auto; background:#0e1420; border-left:1px solid rgba(255,255,255,.06); }
+  .fmp-side { display:none; flex:0 0 320px; height:560px; overflow:auto; background:rgba(0,0,0,.16); border-left:1px solid rgba(255,255,255,.07); }
   .fmp-flown .fmp-side { display:block; }
   .fmp-row { display:grid; grid-template-columns:1fr auto; gap:2px 8px; padding:8px 12px; border-bottom:1px solid rgba(255,255,255,.05); cursor:pointer; color:#cbd5e1; font-size:12px; }
   .fmp-row:hover, .fmp-row.sel { background:rgba(34,211,238,.1); }
@@ -29,8 +29,8 @@
   .fmp-row .r { text-align:right; color:#94a3b8; }
   .fmp-sel { background:rgba(255,255,255,.05); color:#e2e8f0; border:1px solid rgba(255,255,255,.15); border-radius:999px; padding:5px 12px; font-size:13px; }
   .fmp-sel option { background:#111826; }
-  .fmp-hint { padding:8px 16px; color:#94a3b8; font-size:12px; line-height:1.4; border-bottom:1px solid rgba(255,255,255,.05); background:#0e1420; }
-  .fmp-help { padding:10px 16px; background:#0e1420; border-bottom:1px solid rgba(255,255,255,.05); color:#cbd5e1; font-size:12.5px; line-height:1.45; }
+  .fmp-hint { padding:8px 16px; color:#94a3b8; font-size:12px; line-height:1.4; border-bottom:1px solid rgba(255,255,255,.07); background:rgba(0,0,0,.14); }
+  .fmp-help { padding:10px 16px; background:rgba(0,0,0,.14); border-bottom:1px solid rgba(255,255,255,.07); color:#cbd5e1; font-size:12.5px; line-height:1.45; }
   .fmp-help h6 { color:#fff; font-size:13px; margin:0 0 6px; }
   .fmp-help .r { display:grid; grid-template-columns:34px 1fr; gap:8px; align-items:start; padding:4px 0; }
   .fmp-help .sw { display:flex; justify-content:center; padding-top:4px; }
@@ -42,7 +42,7 @@
   .fmp-hide { display:none !important; }
   @media (max-width:900px) { .fmp-body { flex-direction:column; } .fmp-side { flex-basis:auto; height:260px; border-left:0; border-top:1px solid rgba(255,255,255,.06); } #fmp-map { height:420px; } }
 </style>
-<div class="fmp-card" id="fmp-pcard">
+<div class="card fmp-card" id="fmp-pcard">
   <div class="fmp-head">
     <div class="fmp-tools mb-2">
       <button type="button" class="fmp-pill on" id="fmp-m-visited"><i class="ph-fill ph-map-pin"></i>@lang('userflightmap::messages.m_visited')</button>
@@ -102,7 +102,7 @@
     var map = L.map('fmp-map', { worldCopyJump: true, minZoom: 2, scrollWheelZoom: true, renderer: L.canvas({ tolerance: 14 }) });
     L.tileLayer(@json($ufmKey !== '' ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key='.$ufmKey : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'), { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 16 }).addTo(map);
     map.setView([30, 10], 2);
-    var visitedHtml = '', mode = 'visited';
+    var visitedHtml = '', mode = 'visited', vLines = [], vMarkers = {}, vOpen = [], focusing = false;
     var gLines = L.featureGroup().addTo(map), gOpen = L.featureGroup().addTo(map), gVisited = L.featureGroup().addTo(map);
 
     phpvms.request({ url: '{{ url('/userflightmap/profile/'.$user->id) }}' }).then(function (r) {
@@ -116,24 +116,51 @@
 
       var maxC = 1; d.lines.forEach(function (l) { if (l[6] > maxC) { maxC = l[6]; } });
       d.lines.forEach(function (l) {
-        var g = new (L.Geodesic || L.Polyline)([], { color: '#22d3ee', weight: 1 + Math.round(3 * Math.sqrt(l[6]) / Math.sqrt(maxC)), opacity: 0.4, wrap: false });
+        var bw = 1 + Math.round(3 * Math.sqrt(l[6]) / Math.sqrt(maxC));
+        var g = new (L.Geodesic || L.Polyline)([], { color: '#22d3ee', weight: bw, opacity: 0.4, wrap: false, bubblingMouseEvents: false });
         g.setLatLngs([[l[0], l[1]], [l[2], l[3]]]);
         g.bindPopup('<b>' + esc(l[4]) + ' → ' + esc(l[5]) + '</b><br>' + l[6] + '× ' + T.flownOnRoute);
+        var rec = { layer: g, dep: l[4], arr: l[5], bw: bw };
+        g.on('click', function () { focusing = true; setTimeout(function () { focusing = false; }, 0); focusVisited(function (r) { return r === rec; }, [l[4], l[5]]); });
         g.addTo(gLines);
+        vLines.push(rec);
       });
       d.open.forEach(function (a) {
         var m = L.circleMarker([a[2], a[3]], { radius: 3.5, color: '#0b0f17', weight: 0.5, fillColor: '#64748b', fillOpacity: 0.8, bubblingMouseEvents: false });
         m.bindPopup('<b>' + esc(a[0]) + '</b><br>' + esc(a[1]) + '<br><span style="color:#94a3b8">' + T.notYet + '</span>');
         m.addTo(gOpen);
+        vOpen.push(m);
       });
       d.visited.forEach(function (a) {
         var m = L.circleMarker([a[2], a[3]], { radius: 5 + Math.min(4, Math.log2(a[4] + 1)), color: '#ecfdf5', weight: 1.2, fillColor: '#34d399', fillOpacity: 1, bubblingMouseEvents: false });
         m.bindPopup('<b>' + esc(a[0]) + '</b><br>' + esc(a[1]) + '<br><span style="color:#34d399">' + a[4] + ' ' + T.flights + '</span>');
+        m.on('click', function () { focusing = true; setTimeout(function () { focusing = false; }, 0); focusVisited(function (r) { return r.dep === a[0] || r.arr === a[0]; }, [a[0]]); });
         m.addTo(gVisited);
+        vMarkers[a[0]] = m;
       });
       try { var b = gVisited.getBounds(); if (b.isValid()) { map.fitBounds(b, { padding: [40, 40], maxZoom: 6 }); } } catch (e) {}
     });
 
+
+    // ---- focus: the chosen route(s) pop to the front, everything else fades ----
+    var FOCUS = '#fde047';
+    function focusVisited(match, icaos) {
+      var keep = {}; icaos.forEach(function (i) { keep[i] = true; });
+      vLines.forEach(function (r) {
+        if (match(r)) { keep[r.dep] = true; keep[r.arr] = true; r.layer.setStyle({ color: FOCUS, opacity: 1, weight: Math.max(4, r.bw + 2) }); r.layer.bringToFront(); }
+        else { r.layer.setStyle({ color: '#475569', opacity: 0.07, weight: 1 }); }
+      });
+      Object.keys(vMarkers).forEach(function (k) { vMarkers[k].setStyle(keep[k] ? { fillOpacity: 1, opacity: 1 } : { fillOpacity: 0.2, opacity: 0.2 }); if (keep[k]) { vMarkers[k].bringToFront(); } });
+      vOpen.forEach(function (m) { m.setStyle({ fillOpacity: 0.12 }); });
+    }
+    function clearFocusVisited() {
+      vLines.forEach(function (r) { r.layer.setStyle({ color: '#22d3ee', opacity: 0.4, weight: r.bw }); });
+      Object.keys(vMarkers).forEach(function (k) { vMarkers[k].setStyle({ fillOpacity: 1, opacity: 1 }); });
+      vOpen.forEach(function (m) { m.setStyle({ fillOpacity: 0.8 }); });
+    }
+    function clearFocus() { if (mode === 'flown') { clearFlightSel(); } else { clearFocusVisited(); } }
+    map.on('click', clearFocus);
+    map.on('popupclose', function () { if (!focusing) { clearFocus(); } });
     function toggle(id, group) {
       document.getElementById(id).addEventListener('click', function () {
         var on = this.classList.toggle('on');
@@ -159,7 +186,7 @@
     function yearColor(y, years) { return COLORS[years.indexOf(y) % COLORS.length]; }
 
     function renderFlown() {
-      gFlown.clearLayers(); flLayers = {}; selId = null;
+      map.closePopup(); gFlown.clearLayers(); flLayers = {}; selId = null;
       var years = []; flights.forEach(function (f) { var y = String(f.date).slice(0, 4); if (years.indexOf(y) < 0) { years.push(y); } });
       var list = flights.filter(function (f) { return !year || String(f.date).slice(0, 4) === year; });
       var nm = 0, min = 0, tracked = 0;
@@ -185,10 +212,10 @@
           g.setLatLngs([f.from, f.to]); parts.push(g);
         }
         var grp = L.featureGroup(parts).addTo(gFlown);
-        grp.on('click', (function (ff) { return function (e) { L.DomEvent.stopPropagation(e); selectFlight(ff.id, false); openFlightPopup(ff, e.latlng); }; })(f));
-        flLayers[f.id] = { grp: grp, col: col, f: f };
-        L.circleMarker(f.from, { radius: 2.5, color: col, weight: 1, fillColor: col, fillOpacity: 1, interactive: false }).addTo(gFlown);
-        L.circleMarker(f.to, { radius: 2.5, color: col, weight: 1, fillColor: '#0b0f17', fillOpacity: 1, interactive: false }).addTo(gFlown);
+        grp.on('click', (function (ff) { return function (e) { L.DomEvent.stopPropagation(e); focusing = true; setTimeout(function () { focusing = false; }, 0); selectFlight(ff.id, false); openFlightPopup(ff, e.latlng); }; })(f));
+        flLayers[f.id] = { grp: grp, col: col, f: f, dots: [] };
+        flLayers[f.id].dots.push(L.circleMarker(f.from, { radius: 2.5, color: col, weight: 1, fillColor: col, fillOpacity: 1, interactive: false }).addTo(gFlown));
+        flLayers[f.id].dots.push(L.circleMarker(f.to, { radius: 2.5, color: col, weight: 1, fillColor: '#0b0f17', fillOpacity: 1, interactive: false }).addTo(gFlown));
         html += '<div class="fmp-row" data-id="' + esc(f.id) + '"><b>' + esc(f.dpt) + ' → ' + esc(f.arr) + '</b><span class="r">' + fmtDate(f.date) + '</span>' +
           '<span class="m">' + esc(f.type || '') + (f.reg ? ' · ' + esc(f.reg) : '') + ' · ' + (f.nm || 0) + ' nm · ' + fmtDur(f.min || 0) + (f.track ? '' : ' · ' + T.fNoTrack) + '</span>' +
           '<span class="r">' + (f.lr != null ? f.lr + ' fpm' : '') + '</span></div>';
@@ -206,16 +233,29 @@
         (f.nm || 0) + ' nm · ' + fmtDur(f.min || 0) + (f.lr != null ? ' · ' + f.lr + ' fpm' : '') + (f.track ? '' : '<br><span style="color:#94a3b8">' + T.fNoTrack + '</span>');
       L.popup({ maxWidth: 260 }).setLatLng(latlng).setContent(h).openOn(map);
     }
-    function selectFlight(id, zoom) {
-      if (selId && flLayers[selId]) {
-        var o = flLayers[selId]; o.grp.eachLayer(function (l, i) { if (l.setStyle && l instanceof L.Polyline && !(l instanceof L.CircleMarker)) { l.setStyle({ color: o.col }); } });
-        o.grp.getLayers().forEach(function (l, i) { if (l.setStyle) { l.setStyle(o.f.track ? { weight: i === 0 ? 6 : 1.6, opacity: i === 0 ? 0.12 : 0.85 } : { weight: 1, opacity: 0.3 }); } });
+    function styleFlight(o, state) {
+      var ls = o.grp.getLayers(), dim = state === 'dim', sel = state === 'sel';
+      if (o.f.track) {
+        ls[0].setStyle({ color: sel ? '#ffffff' : o.col, weight: sel ? 12 : 6, opacity: sel ? 0.28 : (dim ? 0.02 : 0.12) });
+        ls[1].setStyle({ color: sel ? '#ffffff' : o.col, weight: sel ? 3.5 : (dim ? 1 : 1.6), opacity: sel ? 1 : (dim ? 0.14 : 0.85) });
+      } else {
+        ls[0].setStyle({ color: sel ? '#ffffff' : o.col, weight: sel ? 2.5 : 1, opacity: sel ? 1 : (dim ? 0.08 : 0.3) });
       }
+      o.dots.forEach(function (d) { d.setStyle({ fillOpacity: dim ? 0.15 : 1, opacity: dim ? 0.15 : 1 }); d.setRadius(sel ? 4 : 2.5); });
+      if (sel) { ls.forEach(function (l) { if (l.bringToFront) { l.bringToFront(); } }); o.dots.forEach(function (d) { d.bringToFront(); }); }
+    }
+    function clearFlightSel() {
+      selId = null;
+      Object.keys(flLayers).forEach(function (k) { styleFlight(flLayers[k], 'base'); });
       Array.prototype.forEach.call(document.querySelectorAll('.fmp-row.sel'), function (e) { e.classList.remove('sel'); });
-      selId = id; var n = flLayers[id]; if (!n) { return; }
-      n.grp.getLayers().forEach(function (l, i) { if (l.setStyle) { l.setStyle(n.f.track ? { color: '#ffffff', weight: i === 0 ? 8 : 3, opacity: i === 0 ? 0.25 : 1 } : { color: '#ffffff', weight: 2, opacity: 0.9 }); } if (l.bringToFront) { l.bringToFront(); } });
+    }
+    function selectFlight(id, zoom) {
+      var n = flLayers[id]; if (!n) { return; }
+      Array.prototype.forEach.call(document.querySelectorAll('.fmp-row.sel'), function (e) { e.classList.remove('sel'); });
+      selId = id;
+      Object.keys(flLayers).forEach(function (k) { styleFlight(flLayers[k], k === id ? 'sel' : 'dim'); });
       var row = document.querySelector('.fmp-row[data-id="' + id + '"]'); if (row) { row.classList.add('sel'); }
-      if (zoom) { try { var bb = n.grp.getBounds(); map.fitBounds(bb, { padding: [60, 60], maxZoom: 9 }); openFlightPopup(n.f, bb.getCenter()); } catch (e) {} }
+      if (zoom) { focusing = true; setTimeout(function () { focusing = false; }, 0); try { var bb = n.grp.getBounds(); map.fitBounds(bb, { padding: [60, 60], maxZoom: 9 }); openFlightPopup(n.f, bb.getCenter()); } catch (e) {} }
     }
 
     function renderHelp() {
@@ -247,6 +287,7 @@
     }
     setTimeout(loadFlights, 1500);
     function setMode(m) {
+      var prevMode = mode; map.closePopup(); if (prevMode === 'flown') { clearFlightSel(); } else { clearFocusVisited(); }
       mode = m;
       if (!document.getElementById('fmp-help').classList.contains('fmp-hide')) { setTimeout(renderHelp, 0); }
       document.getElementById('fmp-hint').textContent = m === 'flown' ? T.hintFlown : T.hintVisited;
