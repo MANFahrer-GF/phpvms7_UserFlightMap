@@ -5,14 +5,14 @@ network a pilot has already been to — and which are still open.
 
 Two views, each with a built-in help panel (DE/EN):
 
+- **Flown** (opens first) – Volanta-style history: every accepted flight as a glowing line in the colour of its year, using the **real recorded ACARS track** (thinned to ~70 points, cached per flight); flights without stored positions are drawn dashed as a straight line. Year filter, totals (flights, nm, hours) and a flight list; tap a line or entry for date, type, distance, duration and landing rate.
 - **Visited & not flown to** – green = airports the pilot has flown to (accepted PIREP, departure or arrival, sized by flights); grey = airports of the network (every airport with active flights in the schedule) never flown to. Stats: airports visited, share of the network, countries. Toggles for route lines and grey dots.
-- **Flown** – Volanta-style history: every accepted flight as a glowing line in the colour of its year, using the **real recorded ACARS track** (thinned to ~70 points, cached per flight); flights without stored positions are drawn dashed as a straight line. Year filter, totals (flights, nm, hours) and a flight list; tap a line or entry for date, type, distance, duration and landing rate.
 - Works on touch devices (tap popups), on every pilot's profile, dark map, DE/EN.
 
 ## Install
 
 1. Copy this repo's content to `modules/UserFlightMap/` (or unzip the release; the ZIP has one top folder `UserFlightMap/`).
-2. Enable the module (Admin → Modules) and run `php artisan route:clear && php artisan view:clear`.
+2. Enable the module (Admin → Modules), then open Admin → Maintenance and click **Clear all caches**.
 3. Add the tab to your profile view (`resources/views/layouts/<theme>/profile/index.blade.php`):
 
 ```blade
